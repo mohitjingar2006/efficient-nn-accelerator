@@ -1,0 +1,12 @@
+data/
+pytorch_env/
+__pycache__/
+*.pyc
+
+# experiment weights and results
+software/models/*.pth
+software/models/results*/
+
+# keep only the frozen baseline
+!software/models/baseline_float_7495.pth
+!software/models/results_float_7495/

@@ -1,0 +1,25 @@
+{
+  "dataset": "CIFAR-10",
+  "batch_size": 128,
+  "optimizer": "Adam",
+  "learning_rate": 0.001,
+  "loss": "CrossEntropyLoss",
+  "epochs": 30,
+  "seed": 42,
+  "device": "cuda",
+  "mean": [
+    0.4914,
+    0.4822,
+    0.4465
+  ],
+  "std": [
+    0.247,
+    0.2435,
+    0.2616
+  ],
+  "augmentation": [
+    "RandomCrop(32, padding=4)",
+    "RandomHorizontalFlip"
+  ],
+  "torch_version": "2.15.0+cu132"
+}

@@ -1,0 +1,17 @@
+file,true,predicted,probability
+sample_00.png,cat,cat,0.7151
+sample_01.png,ship,ship,0.9567
+sample_02.png,ship,automobile,0.3771
+sample_03.png,airplane,ship,0.6661
+sample_04.png,frog,frog,0.8544
+sample_05.png,frog,frog,0.6506
+sample_06.png,automobile,dog,0.3827
+sample_07.png,frog,bird,0.4345
+sample_08.png,cat,cat,0.9142
+sample_09.png,automobile,automobile,0.6453
+sample_10.png,airplane,airplane,0.7969
+sample_11.png,truck,truck,0.9981
+sample_12.png,dog,dog,0.4926
+sample_13.png,horse,horse,0.9959
+sample_14.png,truck,truck,0.9986
+sample_15.png,ship,ship,0.9608
