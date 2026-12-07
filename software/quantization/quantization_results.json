@@ -1,0 +1,24 @@
+{
+  "test_images": 10000,
+  "float_test_accuracy": 74.95,
+  "int8_test_accuracy": 74.65,
+  "accuracy_drop": 0.29999999999999716,
+  "prediction_agreement": 98.71,
+  "input_percent_saturated": 0.0,
+  "layers": {
+    "conv1": {
+      "max_abs_accumulator": 163506,
+      "accumulator_bits_needed": 19,
+      "accumulator_values_saturated_to_int32": 0,
+      "bias_values_saturated_to_int32": 0,
+      "percent_outputs_saturated_at_255": 1.0986328125e-05
+    },
+    "conv2": {
+      "max_abs_accumulator": 152846,
+      "accumulator_bits_needed": 19,
+      "accumulator_values_saturated_to_int32": 0,
+      "bias_values_saturated_to_int32": 0,
+      "percent_outputs_saturated_at_255": 5.2490234375e-05
+    }
+  }
+}
