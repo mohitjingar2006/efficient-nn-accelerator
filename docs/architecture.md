@@ -272,14 +272,14 @@ The PE array therefore computes $4\times4=16$ output elements simultaneously.
 The number of output-channel groups is:
 
 $$
-NUM\_OC\_GROUPS=
+\mathrm{NUM_OC_GROUPS}=
 \left\lceil\frac{C_{out}}{4}\right\rceil
 $$
 
 The number of spatial tiles is:
 
 $$
-NUM\_TILES=
+\mathrm{NUM_TILES}=
 \left\lceil\frac{H_{out}}{2}\right\rceil
 \times
 \left\lceil\frac{W_{out}}{2}\right\rceil
