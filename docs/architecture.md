@@ -63,9 +63,9 @@ Important parameters include:
 
 The reduction dimension is:
 
-\[
+$$
 K=C_{in}\times K_h\times K_w
-\]
+$$
 
 For the current 3 × 3 convolution, $K=9C_{in}$, so:
 
@@ -114,7 +114,7 @@ The PE array uses two-dimensional broadcasting.
 - Activations are broadcast across output-channel columns.
 - Weights are broadcast across spatial-position rows.
 
-For a given MAC index \(k\):
+For a given MAC index $k$:
 
 - Four activation values are supplied, one for each spatial position.
 - Four weight values are supplied, one for each output channel.
@@ -123,16 +123,16 @@ Each PE receives the activation and weight corresponding to its spatial position
 
 For example:
 
-\[
+$$
 PE_{p,c}:
 ACC_{p,c}\leftarrow ACC_{p,c}+A_{p,k}\times W_{c,k}
-\]
+$$
 
 where:
 
-- \(p\) identifies one of four spatial positions.
-- \(c\) identifies one of four output channels.
-- \(k\) identifies the current MAC index.
+- $p$ identifies one of four spatial positions.
+- $c$ identifies one of four output channels.
+- $k$ identifies the current MAC index.
 
 All 16 PEs operate in lockstep.
 
@@ -223,9 +223,9 @@ The activation and weight banks use the same reduction-index ordering.
 
 For a convolution with input channel $c$, kernel row $r$ and kernel column $s$:
 
-\[
+$$
 k=(c\times K_h+r)\times K_w+s
-\]
+$$
 
 For a 3 × 3 kernel this becomes $k=(c\times3+r)\times3+s$, where $0\leq c<C_{in}$, $0\leq r<3$ and $0\leq s<3$.
 
@@ -271,19 +271,19 @@ The PE array therefore computes $4\times4=16$ output elements simultaneously.
 
 The number of output-channel groups is:
 
-\[
+$$
 NUM\_OC\_GROUPS=
 \left\lceil\frac{C_{out}}{4}\right\rceil
-\]
+$$
 
 The number of spatial tiles is:
 
-\[
+$$
 NUM\_TILES=
 \left\lceil\frac{H_{out}}{2}\right\rceil
 \times
 \left\lceil\frac{W_{out}}{2}\right\rceil
-\]
+$$
 
 ## 6.3 Computation Order
 
@@ -463,35 +463,35 @@ Double buffering permits loading and computation to overlap, but does not guaran
 
 The quantized convolution operation is:
 
-\[
+$$
 ACC=Q_b+\sum_{k=0}^{K-1}(Q_x-Z_x)Q_w
-\]
+$$
 
 where:
 
-- \(Q_x\): UINT8 activation.
-- \(Z_x\): Activation zero point.
-- \(Q_w\): INT8 weight.
-- \(Q_b\): INT32 quantized bias.
+- $Q_x$: UINT8 activation.
+- $Z_x$: Activation zero point.
+- $Q_w$: INT8 weight.
+- $Q_b$: INT32 quantized bias.
 
 Expanding the equation:
 
-\[
+$$
 ACC=Q_b+\sum_{k=0}^{K-1}Q_xQ_w
 -Z_x\sum_{k=0}^{K-1}Q_w
-\]
+$$
 
 Define the weight sum and the zero-point correction:
 
-\[
+$$
 W_{sum}=\sum_{k=0}^{K-1}Q_w,\qquad C=-Z_xW_{sum}
-\]
+$$
 
 Then the initial accumulator value is $ACC_0=Q_b+C$, and:
 
-\[
+$$
 ACC=ACC_0+\sum_{k=0}^{K-1}Q_xQ_w
-\]
+$$
 
 The first implementation uses precomputed corrected bias values.
 
@@ -560,22 +560,22 @@ The hardware implementation must not silently overflow.
 
 Each PE contains its own requantization unit.
 
-The real multiplier for output channel \(j\) is:
+The real multiplier for output channel $j$ is:
 
-\[
+$$
 M_j=\frac{S_xS_{w,j}}{S_y}
-\]
+$$
 
 The multiplier is represented in fixed-point form:
 
-\[
+$$
 M_j\approx\frac{M_{int,j}}{2^{n_j}}
-\]
+$$
 
 where:
 
-- \(M_{int,j}\) is an unsigned 32-bit integer.
-- \(n_j\) is a shift value stored in a 6-bit field.
+- $M_{int,j}$ is an unsigned 32-bit integer.
+- $n_j$ is a shift value stored in a 6-bit field.
 - Supported shift range: 1–62.
 
 Each output channel has its own multiplier and shift because weights use per-output-channel quantization.
@@ -588,13 +588,13 @@ Therefore, for one four-channel output group, four multiplier/shift pairs are re
 
 The frozen operation is:
 
-\[
+$$
 \begin{aligned}
 T &= RNE\left(\frac{ACC\times M_{int}}{2^n}\right)\\
 Q_y &= T+Z_y\\
 Q_{out} &= clip(Q_y,0,255)
 \end{aligned}
-\]
+$$
 
 Here, RNE means round to nearest, ties to even.
 
@@ -772,11 +772,11 @@ After the final spatial tile and final output-channel group, the controller ente
 
 ## 13.4 Counter Widths
 
-For a counter with \(N\) possible values:
+For a counter with $N$ possible values:
 
-\[
+$$
 W=\lceil\log_2(N)\rceil
-\]
+$$
 
 Use a minimum width of one bit for parameters with only one possible value.
 
