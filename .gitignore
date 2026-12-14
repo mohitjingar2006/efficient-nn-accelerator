@@ -10,3 +10,11 @@ software/models/results*/
 # keep only the frozen baseline
 !software/models/baseline_float_7495.pth
 !software/models/results_float_7495/
+
+# Simulation outputs
+*.out
+*.vcd
+*.fst
+
+# Generated executables
+*.vvp
