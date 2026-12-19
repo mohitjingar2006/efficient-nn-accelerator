@@ -1,7 +1,9 @@
+`timescale 1ns/1ps
+
 module requantize(
     input logic clk,
     input logic rst_n,
-    input logic enable,
+    input logic requantize_enable,
     input logic signed [31:0] accumulator,
     input logic [31:0] multiplier,
     input logic [5:0] shift,
@@ -17,7 +19,7 @@ logic [63:0] remainder;
 logic [63:0] half_value;
 
 logic signed [63:0] rounded_value;
-logic [64:0] zero_point_ext;
+logic signed [64:0] zero_point_ext;
 logic signed [64:0] quantized_value;
 logic [7:0] clamped_value;
 
@@ -54,7 +56,7 @@ end
 always_ff @(posedge clk) begin
     if(!rst_n) begin
         result <= 0;
-    end else if(enable) begin
+    end else if(requantize_enable) begin
         result <= clamped_value;
     end
 end
