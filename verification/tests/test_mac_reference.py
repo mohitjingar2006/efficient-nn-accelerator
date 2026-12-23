@@ -16,8 +16,8 @@ CONV_SIZES = {"conv1": mr.K_CONV1, "conv2": mr.K_CONV2}
 class TestArithmetic(unittest.TestCase):
     def test_spec_example(self):
         """Initial 10, activations [2,3,4], weights [5,6,7] -> 20, 38, 66."""
-        unit = mr.MacUnit(init=10, record=True)
-        self.assertEqual(unit.run([2, 3, 4], [5, 6, 7], init=10), 66)
+        unit = mr.MacUnit(record=True)
+        self.assertEqual(unit.run([2, 3, 4], [5, 6, 7], corrected_bias=10), 66)
         self.assertEqual([step.acc for step in unit.trace], [20, 38, 66])
         self.assertEqual([step.product for step in unit.trace], [10, 18, 28])
 
@@ -84,47 +84,62 @@ class TestArithmetic(unittest.TestCase):
 
 
 class TestAccumulator(unittest.TestCase):
+    def test_reset_has_priority_over_others(self):
+        unit = mr.MacUnit()
+        self.assertEqual(unit.cycle(rst_n=False, mac_init=True, mac_enable=True, qx=3, qw=3, corrected_bias=100), 0)
+        
+    def test_init_has_priority_over_enable(self):
+        unit = mr.MacUnit()
+        self.assertEqual(unit.cycle(mac_init=True, mac_enable=True, qx=3, qw=3, corrected_bias=7), 7)
+        self.assertEqual(unit.cycle(mac_init=False, mac_enable=True, qx=3, qw=3), 16)
+        self.assertEqual(unit.cycle(mac_init=False, mac_enable=False, qx=9, qw=9), 16)  # hold
+
     def test_clear_has_priority_over_enable(self):
-        unit = mr.MacUnit(init=50)
-        self.assertEqual(unit.cycle(acc_clear=True, mac_enable=True, qx=3, qw=3, init=7), 7)
-        self.assertEqual(unit.cycle(acc_clear=False, mac_enable=True, qx=3, qw=3), 16)
-        self.assertEqual(unit.cycle(acc_clear=False, mac_enable=False, qx=9, qw=9), 16)  # hold
+        unit = mr.MacUnit()
+        self.assertEqual(unit.cycle(mac_clear=True, mac_enable=True, qx=3, qw=3, corrected_bias=7), 0)
+        self.assertEqual(unit.cycle(mac_clear=False, mac_enable=True, qx=3, qw=3), 9)
+        self.assertEqual(unit.cycle(mac_clear=False, mac_enable=False, qx=9, qw=9), 9)  # hold
 
     def test_value_holds_after_reset_over_idle_cycles(self):
         unit = mr.MacUnit(record=True)
-        self.assertEqual(unit.cycle(acc_clear=True, mac_enable=False, init=42), 42)
+        self.assertEqual(unit.cycle(mac_init=True, mac_enable=False, corrected_bias=42), 42)
         for _ in range(5):               # data on the inputs must be ignored while idle
             self.assertEqual(
-                unit.cycle(acc_clear=False, mac_enable=False, qx=200, qw=-100), 42)
+                unit.cycle(mac_init=False, mac_enable=False, qx=200, qw=-100), 42)
         self.assertEqual(unit.trace, [])                  # nothing was accumulated
-        self.assertEqual(unit.cycle(acc_clear=False, mac_enable=True, qx=2, qw=3), 48)
+        self.assertEqual(unit.cycle(mac_init=False, mac_enable=True, qx=2, qw=3), 48)
 
     def test_initial_value_must_fit_int32(self):
         for bad in (mr.ACC_MAX + 1, mr.ACC_MIN - 1):
             with self.assertRaises(ValueError):
-                mr.MacUnit(init=bad)
+                unit = mr.MacUnit()
+                unit.init(corrected_bias=bad)
 
     def test_int32_boundaries_are_allowed(self):
-        unit = mr.MacUnit(init=mr.ACC_MAX - 5)
+        unit = mr.MacUnit()
+        unit.init(corrected_bias=mr.ACC_MAX - 5)
         self.assertEqual(unit.accumulate(1, 5), mr.ACC_MAX)
-        unit = mr.MacUnit(init=mr.ACC_MIN + 5)
+        unit = mr.MacUnit()
+        unit.init(corrected_bias=mr.ACC_MIN + 5)
         self.assertEqual(unit.accumulate(1, -5), mr.ACC_MIN)
 
     def test_positive_overflow_raises_and_keeps_state(self):
-        unit = mr.MacUnit(init=mr.ACC_MAX)
+        unit = mr.MacUnit()
+        unit.init(corrected_bias=mr.ACC_MAX)
         with self.assertRaises(mr.AccumulatorOverflowError):
             unit.accumulate(1, 1)
         self.assertEqual(unit.acc, mr.ACC_MAX)
 
     def test_negative_overflow_raises_and_keeps_state(self):
-        unit = mr.MacUnit(init=mr.ACC_MIN)
+        unit = mr.MacUnit()
+        unit.init(corrected_bias=mr.ACC_MIN)
         with self.assertRaises(mr.AccumulatorOverflowError):
             unit.accumulate(1, -1)
         self.assertEqual(unit.acc, mr.ACC_MIN)
 
     def test_trace(self):
         unit = mr.MacUnit(record=True)
-        unit.run([1, 2, 3], [4, -5, 6], init=100)
+        unit.run([1, 2, 3], [4, -5, 6], corrected_bias=100)
         self.assertEqual([s.k for s in unit.trace], [0, 1, 2])
         self.assertEqual(unit.trace[-1], mr.MacStep(2, 3, 6, 18, 100 + 4 - 10 + 18))
 
@@ -159,7 +174,7 @@ class TestConvolutionSizes(unittest.TestCase):
             acts = [rng.randint(0, 255) for _ in range(k)]
             weights = [rng.randint(-128, 127) for _ in range(k)]
             unit = mr.MacUnit(record=True)
-            unit.run(acts, weights, init=-12345)
+            unit.run(acts, weights, corrected_bias=-12345)
             running = -12345
             for step, a, w in zip(unit.trace, acts, weights):
                 running += a * w

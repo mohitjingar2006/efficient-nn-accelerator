@@ -139,6 +139,22 @@ def main():
         if mac_init and mac_clear and mac_enable:
             combination_coverage["Init + Clear + Enable"] += 1
 
+    print("\nPriority Coverage:")
+    for operation, count in priority_coverage.items():
+        status = "COVERED" if count > 0 else "NOT COVERED"
+        print(f"{operation:15}: {count:4}  [{status}]")
+
+    print("\nCombination Coverage:")
+    for combination, count in combination_coverage.items():
+        status = "COVERED" if count > 0 else "NOT COVERED"
+        print(f"{combination:25}: {count:4}  [{status}]")
+
+    assert all(count > 0 for count in priority_coverage.values()), \
+        "One or more priority operations were not covered!"
+
+    assert all(count > 0 for count in combination_coverage.values()), \
+        "One or more control-signal combinations were not covered!"
+
     unit = MacUnit()
 
     output_path = (
@@ -194,17 +210,6 @@ def main():
 
     print(f"\nGenerated {len(test_vectors)} vectors.")
     print(f"Output file: {output_path}")
-    print("\n PRIORITY COVERAGE")
-
-    print("\nPriority Coverage:")
-    for operation, count in priority_coverage.items():
-        status = "COVERED" if count > 0 else "NOT COVERED"
-        print(f"{operation:15}: {count:4}  [{status}]")
-
-    print("\nCombination Coverage:")
-    for combination, count in combination_coverage.items():
-        status = "COVERED" if count > 0 else "NOT COVERED"
-        print(f"{combination:25}: {count:4}  [{status}]")
 
 
 
