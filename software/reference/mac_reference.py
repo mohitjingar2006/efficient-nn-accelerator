@@ -111,15 +111,25 @@ def mac(acc, qx, qw):
 class MacUnit:
     """One MAC unit: a 32-bit accumulator register plus its update rule."""
 
-    def __init__(self, init=0, record=False):
+    def __init__(self, record=False):
         self.record = record
-        self.clear(init)
+        self.reset()
 
-    def clear(self, init=0):
-        """acc_clear: load the initial value (the corrected bias)."""
-        self.acc = _check_acc(init, "initial value")
+    def reset(self):
+        "rst_n: active-low synchronous reset"
+        self.acc = 0;
         self.trace = []
         self._k = 0
+
+    def init(self, corrected_bias=0):
+        """mac_init: load the initial value (the corrected bias)."""
+        self.acc = _check_acc(corrected_bias, "initial value")
+        self.trace = []
+        self._k = 0
+
+    def clear(self):
+        "mac_clear: clears the accumulator i.e. sets the accumulator to zero."
+        self.acc = 0
 
     def accumulate(self, qx, qw):
         """mac_enable: add one product. The state is unchanged if this raises."""
@@ -130,27 +140,37 @@ class MacUnit:
         self._k += 1
         return self.acc
 
-    def cycle(self, acc_clear, mac_enable, qx=0, qw=0, init=0):
+    def cycle(self, rst_n=True, mac_init=False, mac_clear=False, mac_enable=False, qx=0, qw=0, corrected_bias=0):
+
         """One clock edge of the accumulator register.
 
-        acc_clear has priority over mac_enable; with neither, the value holds.
+        Priority:
+        1. Synchronous active-low reset
+        2. mac_init
+        3. mac_clear
+        4. mac_enable
+        5. Hold previous value
         """
-        if acc_clear:
-            self.clear(init)
+        if(not rst_n):
+            self.reset()
+        elif mac_init:
+            self.init(corrected_bias)
+        elif mac_clear:
+            self.clear()
         elif mac_enable:
             self.accumulate(qx, qw)
         return self.acc
 
-    def run(self, activations, weights, init=0):
-        """Clear to init, accumulate every (activation, weight) pair, return ACC."""
+    def run(self, activations, weights, corrected_bias=0):
+        """Initialise to mac_init, accumulate every (activation, weight) pair, return ACC."""
         if len(activations) != len(weights):
             raise ValueError(f"{len(activations)} activations but {len(weights)} weights")
-        self.clear(init)
+        self.init(corrected_bias)
         for qx, qw in zip(activations, weights):
             self.accumulate(qx, qw)
         return self.acc
 
 
 def mac_reference(activations, weights, init=0):
-    """ACC = init + sum(Qx_k * Qw_k), with the hardware's widths and overflow check."""
+    """ACC = mac_init + sum(Qx_k * Qw_k), with the hardware's widths and overflow check."""
     return MacUnit().run(activations, weights, init)
