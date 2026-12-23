@@ -7,7 +7,26 @@
 
 RNE is round to nearest, ties to even. With ReLU the lower clamp is Zy because
 Zy is the integer that represents real 0, so this is max(0, real value).
-The arithmetic reuses mac_reference.MacUnit and quant_utils.rounding_right_shift.
+
+Python reference models for one processing element
+(the hardware model for rtl/processing_element.sv).
+
+This module provides two reference models:
+
+1. Arithmetic-level model:
+   Verifies the mathematical PE computation, including MAC operations,
+   corrected bias, fixed-point requantization, rounding, and saturation.
+
+2. Cycle-accurate model:
+   Verifies sequential register updates and control behaviour,
+   including reset, initialization, accumulation, clearing,
+   requantization, and hold operations.
+
+The arithmetic model reuses MacUnit from mac_reference.py and
+rounding_right_shift from quant_utils.py.
+The cycle-accurate model reuses MacUnit and RequantizeUnit to
+model the PE's internal registers and clock-cycle behaviour.
+
 """
 import sys
 from collections import namedtuple
@@ -21,6 +40,9 @@ import numpy as np  # noqa: E402
 import quant_utils as qu  # noqa: E402
 from mac_reference import (ACC_MAX, ACC_MIN, WEIGHT_MAX, WEIGHT_MIN,  # noqa: E402
                            MacUnit)
+from requantize_reference import RequantizeUnit
+
+# Arithmetic level reference
 
 M_INT_MAX = 2 ** 32 - 1          # M_int is an unsigned 32-bit integer
 SHIFT_MIN, SHIFT_MAX = 1, qu.MAX_SHIFT
@@ -88,3 +110,63 @@ def pe_reference(activations, weights, corrected_bias, multiplier, shift,
     """
     return pe_compute(activations, weights, corrected_bias, multiplier, shift,
                       output_zero_point, relu).output
+
+# Cycle-accurate reference
+
+class ProcessingElementUnit:
+
+    """Cycle-accurate reference model for one processing element."""   
+
+    def __init__(self):
+        self.mac = MacUnit()
+        self.requantizer = RequantizeUnit()
+    
+    @property
+    def accumulator(self):
+        return self.mac.acc
+    
+    @property
+    def result(self):
+        return self.requantizer.result
+
+    def cycle(
+        self,
+        rst_n=True,
+        mac_init=False,
+        mac_clear=False,
+        mac_enable=False,
+        corrected_bias=0,
+        activation=0,
+        weight=0,
+        requantize_enable=False,
+        multiplier=0,
+        shift=1,
+        zero_point=0
+    ):
+        """Model one rising clock edge of the processing element.
+
+        The requantizer uses the accumulator value from before the clock edge,
+        matching the nonblocking assignment behaviour of the RTL.
+        """
+        old_acc = self.accumulator
+        # Requantization uses the accumulator value from before the current clock edge.
+        self.requantizer.cycle(
+            rst_n=rst_n,
+            requantize_enable=requantize_enable,
+            accumulator=old_acc,
+            multiplier=multiplier,
+            shift=shift,
+            zero_point=zero_point
+        )
+
+        self.mac.cycle(
+            rst_n=rst_n,
+            mac_init=mac_init,
+            mac_clear=mac_clear,
+            mac_enable=mac_enable,
+            corrected_bias=corrected_bias,
+            qx=activation,
+            qw=weight
+        )
+
+        return self.result

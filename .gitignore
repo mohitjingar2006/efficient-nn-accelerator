@@ -2,6 +2,7 @@ data/
 pytorch_env/
 __pycache__/
 *.pyc
+obj_dir/
 
 # experiment weights and results
 software/models/*.pth

@@ -1,7 +1,22 @@
-"""Tests for software/reference/pe_reference.py.
+"""
+Tests for software/reference/pe_reference.py.
 
+Verifies both arithmetic-level and cycle-accurate processing element
+reference models.
+
+Coverage includes:
+- Fixed-point requantization, rounding, and saturation.
+- Processing element arithmetic and corrected bias.
+- Multiplier normalization.
+- Input validation and boundary conditions.
+- Sequential MAC operations and accumulator behaviour.
+- Requantization register updates and hold behaviour.
+- Reset and control-signal priority.
+
+Run:
     python3 verification/tests/test_pe_reference.py -v
 """
+
 import json
 import random
 import sys
@@ -14,6 +29,7 @@ sys.path.insert(0, str(ROOT / "software" / "reference"))
 sys.path.insert(0, str(ROOT / "software" / "quantization"))
 import mac_reference as mr  # noqa: E402
 import pe_reference as pe  # noqa: E402
+import requantize_reference as re
 import quant_utils as qu  # noqa: E402
 
 HALF = (2 ** 31, 32)                 # M_int / 2**n = 0.5
@@ -218,6 +234,143 @@ class TestMultiplierNormalization(unittest.TestCase):
         params = json.loads(PARAMS_PATH.read_text())
         self.assertEqual(set(params["layers"]), {"conv1", "conv2"})
         self.assertEqual(normalization_problems(params), [])
+
+
+class TestProcessingElementCycle(unittest.TestCase):
+
+    def test_reset(self):
+        unit = pe.ProcessingElementUnit()
+
+        # Apply reset.
+        result = unit.cycle(rst_n=False)
+
+        self.assertEqual(result, 0)
+        self.assertEqual(unit.result, 0)
+
+    def test_reset_has_higher_priority(self):
+        unit = pe.ProcessingElementUnit()
+        result = unit.cycle(
+            rst_n=False,
+            mac_init=True, 
+            mac_enable = True, 
+            requantize_enable=True, 
+            activation=3, 
+            weight=43, 
+            corrected_bias=100
+            )
+        self.assertEqual(result, 0)
+        self.assertEqual(unit.accumulator, 0)
+
+    def test_mac_initialization(self):
+        unit = pe.ProcessingElementUnit()
+
+        result = unit.cycle(
+            mac_init=True,
+            corrected_bias=250
+        )
+
+        self.assertEqual(unit.accumulator, 250)
+        self.assertEqual(unit.result, 0)
+
+    def test_mac_clear(self):
+        unit = pe.ProcessingElementUnit()
+
+        unit.cycle(mac_init=True, corrected_bias=250)
+        unit.cycle(mac_clear=True)
+
+        self.assertEqual(unit.accumulator, 0)
+        self.assertEqual(unit.result, 0)
+
+    def test_mac_accumulation(self):
+        unit = pe.ProcessingElementUnit()
+
+        unit.cycle(mac_init=True, corrected_bias=100)
+
+        unit.cycle(
+            mac_enable=True,
+            activation=10,
+            weight=5
+        )
+
+        self.assertEqual(unit.accumulator, 150)
+        self.assertEqual(unit.result, 0)
+
+    def test_mac_hold(self):
+        unit = pe.ProcessingElementUnit()
+
+        unit.cycle(mac_init=True, corrected_bias=100)
+
+        unit.cycle(
+            mac_enable=True,
+            activation=10,
+            weight=5
+        )
+
+        unit.cycle()
+
+        self.assertEqual(unit.accumulator, 150)
+        self.assertEqual(unit.result, 0)
+
+    def test_requantization(self):
+        unit = pe.ProcessingElementUnit()
+
+        unit.cycle(mac_init=True, corrected_bias=150)
+
+        result = unit.cycle(
+            requantize_enable=True,
+            multiplier=1,
+            shift=1,
+            zero_point=0
+        )
+
+        self.assertEqual(unit.accumulator, 150)
+        self.assertEqual(result, 75)
+
+    def test_requantizer_hold(self):
+        unit = pe.ProcessingElementUnit()
+
+        unit.cycle(mac_init=True, corrected_bias=150)
+
+        unit.cycle(
+            requantize_enable=True,
+            multiplier=1,
+            shift=1,
+            zero_point=0
+        )
+
+        unit.cycle()
+
+        self.assertEqual(unit.accumulator, 150)
+        self.assertEqual(unit.result, 75)
+
+    def test_mac_init_has_priority(self):
+        unit = pe.ProcessingElementUnit()
+
+        unit.cycle(
+            mac_init=True,
+            mac_clear=True,
+            mac_enable=True,
+            corrected_bias=200,
+            activation=10,
+            weight=5
+        )
+
+        self.assertEqual(unit.accumulator, 200)
+
+    def test_mac_clear_has_priority(self):
+        unit = pe.ProcessingElementUnit()
+
+        unit.cycle(mac_init=True, corrected_bias=100)
+
+        unit.cycle(
+            mac_clear=True,
+            mac_enable=True,
+            activation=10,
+            weight=5
+        )
+
+        self.assertEqual(unit.accumulator, 0)
+
 
 
 if __name__ == "__main__":
