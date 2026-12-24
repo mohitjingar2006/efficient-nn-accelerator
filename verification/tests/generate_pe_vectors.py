@@ -278,8 +278,6 @@ def main():
     print(f"Output file       : {output_path}")
 
     print(f"\nGenerated {len(test_vectors)} vectors.")
-    print(f"Output file: {output_path}")
-
 
 
 
